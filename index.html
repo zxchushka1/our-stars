@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Созвездие воспоминаний</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: #000;
+    color: #fff;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Arial', sans-serif;
+  }
+  #sky {
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse at 50% 40%, #0a0a12 0%, #000 70%);
+    overflow: hidden;
+  }
+  .bg-star {
+    position: absolute;
+    background: #fff;
+    border-radius: 50%;
+    opacity: 0.5;
+    animation: twinkle 4s infinite ease-in-out;
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.2; transform: scale(0.8); }
+    50% { opacity: 0.9; transform: scale(1.2); }
+  }
+
+  #constellation {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+  }
+  .line {
+    stroke: rgba(255, 170, 200, 0.35);
+    stroke-width: 0.6;
+    filter: drop-shadow(0 0 4px rgba(255, 140, 190, 0.8));
+  }
+  .line.done {
+    stroke: rgba(255, 190, 220, 0.7);
+    stroke-width: 0.9;
+  }
+
+  .star-btn {
+    position: absolute;
+    width: 44px; height: 44px;
+    margin-left: -22px; margin-top: -22px;
+    border-radius: 50%;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    z-index: 5;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .star-core {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 8px #fff, 0 0 18px rgba(255,170,210,0.9), 0 0 32px rgba(255,120,180,0.6);
+    transition: transform .3s, box-shadow .3s, opacity .3s;
+  }
+  .star-btn.locked .star-core {
+    opacity: 0.35;
+    box-shadow: 0 0 4px #aaa;
+  }
+  .star-btn.active .star-core {
+    animation: pulse 1.6s infinite ease-in-out;
+  }
+  .star-btn.opened .star-core {
+    background: #ffd9ea;
+    box-shadow: 0 0 10px #ffd9ea, 0 0 26px rgba(255,160,200,1), 0 0 46px rgba(255,100,170,0.7);
+  }
+  @keyframes pulse {
+    0%,100% { transform: scale(1); box-shadow: 0 0 8px #fff, 0 0 18px rgba(255,170,210,0.9); }
+    50% { transform: scale(1.5); box-shadow: 0 0 14px #fff, 0 0 30px rgba(255,150,200,1); }
+  }
+
+  #hint {
+    position: absolute;
+    left: 0; right: 0;
+    bottom: 6vh;
+    padding: 0 24px;
+    text-align: center;
+    color: #ffd6e6;
+    font-size: 15px;
+    line-height: 1.5;
+    text-shadow: 0 0 8px rgba(255,120,180,0.7);
+    z-index: 6;
+    animation: fadeIn 2s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Карточка: фото уменьшено, оригинальные пропорции */
+  #card-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.88);
+    z-index: 20;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    opacity: 0;
+    transition: opacity .35s;
+  }
+  #card-overlay.show {
+    display: flex;
+    opacity: 1;
+  }
+  #card {
+    position: relative;
+    width: 100%;
+    max-width: 92vw;
+    max-height: 92vh;
+    background: #0d0d15;
+    border: 1px solid rgba(255,170,210,0.35);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 0 40px rgba(255,100,170,0.35);
+    transform: translateY(20px) scale(0.97);
+    transition: transform .35s;
+    display: flex;
+    flex-direction: column;
+  }
+  #card-overlay.show #card {
+    transform: translateY(0) scale(1);
+  }
+  #card-img-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    max-height: 54vh;
+    overflow: hidden;
+  }
+  #card img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 88vw;
+    max-height: 54vh;
+    object-fit: contain;
+  }
+  #card-body {
+    padding: 12px 18px 16px;
+  }
+  #card-date {
+    color: #ff9ec4;
+    font-weight: bold;
+    font-size: 14px;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+  }
+  #card-text {
+    color: #f3e9ee;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  #card-close {
+    position: absolute;
+    top: 8px; right: 8px;
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    font-size: 21px;
+    line-height: 36px;
+    text-align: center;
+    cursor: pointer;
+    z-index: 25;
+  }
+
+  /* Финал */
+  #final {
+    position: fixed; inset: 0;
+    z-index: 30;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 45%, #1a0a14 0%, #000 70%);
+    padding: 30px;
+    text-align: center;
+    opacity: 0;
+    transition: opacity .8s;
+  }
+  #final.show { display: flex; opacity: 1; }
+
+  #final-heart {
+    width: 140px;
+    height: 126px;
+    margin-bottom: 26px;
+    filter: drop-shadow(0 0 26px rgba(255, 90, 140, 0.85));
+    animation: beat 1.5s infinite ease-in-out;
+    transform-origin: center;
+  }
+  #final-heart svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  #final-heart path {
+    fill: #ff5c8a;
+  }
+  @keyframes beat {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+  }
+
+  #final-text {
+    color: #ffd6e6;
+    font-size: 19px;
+    line-height: 1.5;
+    text-shadow: 0 0 14px rgba(255,120,180,0.7);
+    max-width: 420px;
+  }
+  #replay-btn {
+    margin-top: 30px;
+    padding: 12px 26px;
+    border-radius: 30px;
+    border: 1px solid rgba(255,170,210,0.6);
+    background: rgba(255,150,200,0.12);
+    color: #ffd6e6;
+    font-size: 15px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div id="sky"></div>
+<svg id="constellation"></svg>
+
+<div id="hint">
+  Здесь спрятаны восемь моих воспоминаний<br>
+  Коснись первой звезды — и дальше они сами поведут тебя
+</div>
+
+<div id="card-overlay">
+  <div id="card">
+    <button id="card-close">×</button>
+    <div id="card-img-wrap">
+      <img id="card-img" alt="">
+    </div>
+    <div id="card-body">
+      <div id="card-date"></div>
+      <div id="card-text"></div>
+    </div>
+  </div>
+</div>
+
+<div id="final">
+  <div id="final-heart">
+    <svg viewBox="0 0 512 472" xmlns="http://www.w3.org/2000/svg">
+      <path d="M256 472
+               C256 472 0 312 0 168
+               C0 84 68 16 152 16
+               C198 16 238 40 256 78
+               C274 40 314 16 360 16
+               C444 16 512 84 512 168
+               C512 312 256 472 256 472Z"/>
+    </svg>
+  </div>
+  <div id="final-text">
+    И каждый из этих моментов я бы прожил снова<br>
+    Главное — вместе с тобой
+  </div>
+  <button id="replay-btn">Пересмотреть</button>
+</div>
+
+<script>
+  const memories = [
+    { img: "photo1.jpg", date: "04.04.26", text: "Начало нашей истории. Мгновение, навсегда застывшее в моем сердце" },
+    { img: "photo2.jpg", date: "12.04.26", text: "Первые прогулки. Не знаю, как теперь без них обойтись" },
+    { img: "photo3.jpg", date: "30.05.26", text: "Момент, который всегда встречает нас в переписке" },
+    { img: "photo4.jpg", date: "03.06.26", text: "Как же не хочется тебя отпускать после таких посиделок" },
+    { img: "photo5.jpg", date: "15.08.26", text: "Только рядом с тобой мне спокойно и можно расслабиться" },
+    { img: "photo6.jpg", date: "17.10.26", text: "Даже на фото всегда смотрю в твои очаровательные глаза" },
+    { img: "photo7.jpg", date: "06.11.26", text: "Благодаря твоей поддержке я способен достигнуть высот" },
+    { img: "photo8.jpg", date: "16.12.26", text: "Даже забавные моменты очень дороги мне" }
+  ];
+
+  const MUSIC_URL = "reflections.mp3";
+
+  (function makeBgStars() {
+    const sky = document.getElementById('sky');
+    const N = 70;
+    for (let i = 0; i < N; i++) {
+      const s = document.createElement('div');
+      s.className = 'bg-star';
+      const size = Math.random() * 2 + 0.6;
+      s.style.width = size + 'px';
+      s.style.height = size + 'px';
+      s.style.left = Math.random() * 100 + 'vw';
+      s.style.top = Math.random() * 100 + 'vh';
+      s.style.animationDelay = (Math.random() * 4) + 's';
+      sky.appendChild(s);
+    }
+  })();
+
+  // Более широкие, менее вытянутые пропорции сердца
+  const heartPoints = [
+    [0.50, 0.72],  // 1 — нижний кончик (поднят, чтобы не вытягивать)
+    [0.34, 0.62],  // 2
+    [0.22, 0.50],  // 3
+    [0.25, 0.37],  // 4
+    [0.38, 0.30],  // 5
+    [0.50, 0.38],  // 6 — выемка
+    [0.62, 0.30],  // 7
+    [0.75, 0.37]   // 8
+  ];
+
+  const svg = document.getElementById('constellation');
+  const starButtons = [];
+  let W = window.innerWidth, H = window.innerHeight;
+
+  function layout() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = '';
+
+    const padX = W * 0.08;
+    const padTop = H * 0.14;
+    const padBottom = H * 0.18;
+    const areaW = W - padX * 2;
+    const areaH = H - padTop - padBottom;
+
+    const pts = heartPoints.map(([nx, ny]) => [
+      padX + nx * areaW,
+      padTop + ny * areaH
+    ]);
+
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', a[0]); line.setAttribute('y1', a[1]);
+      line.setAttribute('x2', b[0]); line.setAttribute('y2', b[1]);
+      line.setAttribute('class', 'line');
+      svg.appendChild(line);
+    }
+
+    starButtons.forEach((btn, i) => {
+      const [x, y] = pts[i];
+      btn.style.left = x + 'px';
+      btn.style.top = y + 'px';
+    });
+  }
+
+  heartPoints.forEach((_, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'star-btn locked';
+    btn.innerHTML = '<span class="star-core"></span>';
+    btn.dataset.idx = i;
+    btn.addEventListener('click', () => onStarClick(i));
+    document.body.appendChild(btn);
+    starButtons.push(btn);
+  });
+
+  layout();
+  window.addEventListener('resize', layout);
+
+  let openedCount = 0;
+  const opened = new Array(8).fill(false);
+  let pendingFinal = false;
+
+  function updateStars() {
+    starButtons.forEach((btn, i) => {
+      btn.classList.remove('locked', 'active', 'opened');
+      if (opened[i]) btn.classList.add('opened');
+      else if (i === openedCount) btn.classList.add('active');
+      else btn.classList.add('locked');
+    });
+  }
+
+  function markLineDone(i) {
+    const lines = svg.querySelectorAll('.line');
+    if (lines[i]) lines[i].classList.add('done');
+  }
+
+  let audio = null;
+  let audioStarted = false;
+
+  function initAudio() {
+    if (audioStarted) return;
+    audioStarted = true;
+    audio = new Audio(MUSIC_URL);
+    audio.loop = true;
+    audio.volume = 0.6;
+    audio.play().catch(() => {});
+  }
+
+  const overlay = document.getElementById('card-overlay');
+  const cardImg = document.getElementById('card-img');
+  const cardDate = document.getElementById('card-date');
+  const cardText = document.getElementById('card-text');
+
+  function openCard(i) {
+    const m = memories[i];
+    cardImg.src = m.img;
+    cardImg.alt = m.date;
+    cardDate.textContent = m.date;
+    cardText.textContent = m.text;
+    overlay.classList.add('show');
+  }
+
+  function closeCard() {
+    overlay.classList.remove('show');
+    if (pendingFinal) {
+      pendingFinal = false;
+      setTimeout(showFinal, 400);
+    }
+  }
+
+  document.getElementById('card-close').addEventListener('click', closeCard);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeCard();
+  });
+
+  function onStarClick(i) {
+    initAudio();
+    if (opened[i]) {
+      openCard(i);
+      return;
+    }
+    if (i !== openedCount) {
+      const btn = starButtons[i];
+      btn.animate([
+        { transform: 'scale(1)' },
+        { transform: 'scale(0.85)' },
+        { transform: 'scale(1)' }
+      ], { duration: 250 });
+      return;
+    }
+    opened[i] = true;
+    openedCount++;
+    updateStars();
+    markLineDone(i);
+    openCard(i);
+
+    if (openedCount === memories.length) {
+      pendingFinal = true;
+    }
+  }
+
+  const finalEl = document.getElementById('final');
+  function showFinal() {
+    finalEl.classList.add('show');
+  }
+
+  document.getElementById('replay-btn').addEventListener('click', () => {
+    openedCount = 0;
+    opened.fill(false);
+    svg.querySelectorAll('.line').forEach(l => l.classList.remove('done'));
+    updateStars();
+    finalEl.classList.remove('show');
+    document.getElementById('hint').style.display = 'block';
+  });
+
+  updateStars();
+</script>
+</body>
+</html>
